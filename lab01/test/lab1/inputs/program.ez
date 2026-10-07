@@ -1,0 +1,35 @@
+fn test(one, two)
+    let variable = 2
+
+    out "this is text " + variable
+
+    let input = read
+
+    let nothing = null
+    let boo = true
+    let boo2 = false
+
+    let returner = ret()
+
+    if variable == returner
+        out "same"
+    eif boo and boo2 == false
+        out "boo"
+    else
+        out "other"
+
+    while boo == true
+        variable++
+
+        if variable > 10
+            break
+
+    // continue
+
+    for num in nums
+        continue
+
+fn ret()
+    let sender = 3
+
+    give sender
