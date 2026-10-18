@@ -134,11 +134,12 @@ KEYWORDS = {
 }
 
 class Token:
-    def __init__(self, type, lexeme, literal, line):
+    def __init__(self, type, lexeme, literal, line, column=None):
         self.type = type
         self.lexeme = lexeme
         self.literal = literal
         self.line = line
+        self.column = column
 
     def __str__(self):
         return (f"{self.line:>4}  {self.type.name:<14} "

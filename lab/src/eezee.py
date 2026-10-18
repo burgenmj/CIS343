@@ -2,24 +2,67 @@ import sys
 
 from scanner import Scanner
 
+from ast_printer import AstPrinter
+
+from parser import Parser
+
 # Errors
 EXIT_USAGE = 64
 EXIT_DATAERR = 65 # Reading scanner/parse errors
 EXIT_READERR = 66 # File errors
 
-def run(source: str):    
+# --- start AI code ---
+PRINT_RECURSION_LIMIT = 20000
+# --- end AI code ---
+
+def run(source: str, show_tokens=False):    
     scanner = Scanner(source)
     tokens = scanner.scan_tokens()
 
     for error in scanner.errors:
         print(f"[line {error.line}] Error: {error.message}", file=sys.stderr) 
 
-    for token in tokens:
-        print(token)
+    if show_tokens:
+        for token in tokens:
+            print(token)
         
-    return not scanner.errors 
+        return not scanner.errors
 
-def run_file(path):
+    if scanner.errors:
+        return False
+    
+    parser = Parser(tokens)
+    expression = parser.parse()
+
+    if parser.errors:
+        for error in parser.errors:
+            print(error, file=sys.stderr)
+
+        return False
+
+    # --- start AI code ---
+    old_limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(old_limit, PRINT_RECURSION_LIMIT))
+    # --- end AI code ---
+
+    try:
+        text = AstPrinter().print(expression)
+    
+    except RecursionError:
+        print(f"Expression is nested too deeply to print: recursion limit of {PRINT_RECURSION_LIMIT} exceeded.", file=sys.stderr)
+
+        return False
+    
+    # --- start AI code ---
+    finally:
+        sys.setrecursionlimit(old_limit)
+    # --- end AI code ---
+
+    print(text)
+
+    return True    
+
+def run_file(path, show_tokens=False):
     try:
         with open(path, encoding="utf-8", newline="") as source_file:
             source = source_file.read()
@@ -27,13 +70,13 @@ def run_file(path):
     except (OSError, UnicodeDecodeError) as e:
         print(f"Could not read path '{path}': {e}", file=sys.stderr)
         sys.exit(EXIT_READERR)
-    if not run(source):
+    if not run(source, show_tokens):
         sys.exit(EXIT_DATAERR)
     # --- end AI code ---
 
 
-def run_prompt():    
-    print("--- Eezee scanner ---")
+def run_prompt(show_tokens=False):    
+    print("--- Eezee scanner ---" if show_tokens else "--- Eezee parser ---")
     print(":quit / Ctrl-D / Ctrl-C to exit, :paste for multi-line input.")
 
     while True:
@@ -54,14 +97,14 @@ def run_prompt():
             # --- start AI code ---
             lines = read_block()
             if lines:
-                run("\n".join(lines) + "\n")
+                run("\n".join(lines) + "\n", show_tokens)
             # --- end AI code ---
             continue
         
         if not command:
             continue
         
-        run(source)
+        run(source, show_tokens)
 
 # --- start AI code ---     
 def read_block():
@@ -81,16 +124,22 @@ def read_block():
 # --- end AI code ---
 
 def main(argv):
+    show_tokens = "--tokens" in argv
+
+    # --- start AI code ---
+    argv = [arg for arg in argv if arg != "--tokens"]
+    # --- end AI code ---
+
     if len(argv) > 1:
-        print ("Usage: python src/eezee.py [script]", file=sys.stderr)
-        print("Or: python src/eezee.py", file=sys.stderr)
+        print("Usage: python src/eezee.py [--tokens] [script]", file=sys.stderr)
+        print("Or: python src/eezee.py [--tokens]", file=sys.stderr)
         
         sys.exit(EXIT_USAGE)
         
     if len(argv) == 1:
-        run_file(argv[0])  
+        run_file(argv[0], show_tokens)  
     else:
-        run_prompt()
+        run_prompt(show_tokens)
 
 
 if __name__ == "__main__":

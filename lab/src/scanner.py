@@ -1,4 +1,4 @@
-from tokens import Token, TokenType, SINGLE_CHARS, TWO_CHARS, ESCAPE_SEQUENCES, KEYWORDS
+from tokens import Token, TokenType as TT, SINGLE_CHARS, TWO_CHARS, ESCAPE_SEQUENCES, KEYWORDS
 
 # --- start AI code ---
 from collections import namedtuple
@@ -29,6 +29,7 @@ class Scanner:
         self.indents = [0]              # Tracks indentation levels for indentation-sensitive parsing.
         self.at_line_start = True       # True when the scanner is at the start of a new line.
         self.line_has_tokens = False    # Whether the current line has already produced a token. 
+        self.line_start = 0
     
     def scan_tokens(self):
         while not self._is_end():
@@ -39,13 +40,13 @@ class Scanner:
                 self.scan_token()
                 
         if self.line_has_tokens:
-            self._emit(TokenType.NEWLINE)
+            self._emit(TT.NEWLINE)
             
         while len(self.indents) > 1:
             self.indents.pop()
-            self._emit(TokenType.DEDENT)
+            self._emit(TT.DEDENT)
             
-        self._emit(TokenType.EOF)
+        self._emit(TT.EOF)
         
         return self.tokens
             
@@ -79,6 +80,8 @@ class Scanner:
             self.current += 1
             self.line += 1
             
+            self.line_start = self.current
+            
             return
         
         if self._peek() == "/" and self._peek(1) == "/":
@@ -88,8 +91,10 @@ class Scanner:
             if not self._is_end():
                 self.current += 1
                 self.line += 1
-            return
             # --- end AI code ---
+                
+                self.line_start = self.current
+            return
             
         self.at_line_start = False
         
@@ -98,18 +103,18 @@ class Scanner:
     def _apply_indent(self, width):
         if width > self.indents[-1]:
             self.indents.append(width)
-            self._emit(TokenType.INDENT)
+            self._emit(TT.INDENT)
             
         # --- start AI code ---
         elif width < self.indents[-1]:
             while self.indents[-1] > width:
                 self.indents.pop()
-                self._emit(TokenType.DEDENT)
+                self._emit(TT.DEDENT)
             if self.indents[-1] != width:
                 self._error(self.line, "Inconsistent indentation: this line does not "
                                        "match any outer block.")
                 self.indents.append(width)
-                self._emit(TokenType.INDENT)
+                self._emit(TT.INDENT)
         # --- end AI code ---
         
     def _is_end(self):
@@ -128,22 +133,25 @@ class Scanner:
             self._add(SINGLE_CHARS[c])
         
         elif c == "=":
-            self._add(TokenType.EQUAL)
+            self._add(TT.EQUAL)
 
         elif c == "/":
             if self._match("/"):
                 while self._peek() != "\n" and not self._is_end():
                     self._advance()
             else:
-                self._add(TokenType.SLASH)
+                self._add(TT.SLASH)
 
         elif c in " \r\t":
             pass
 
         elif c == "\n":
             if self.line_has_tokens:
-                self.tokens.append(Token(TokenType.NEWLINE, "\n", None, self.line))
+                self.tokens.append(Token(TT.NEWLINE, "\n", None, self.line, self.start - self.line_start + 1))
             self.line += 1
+            
+            self.line_start = self.current
+            
             self.at_line_start = True
             self.line_has_tokens = False
 
@@ -188,7 +196,7 @@ class Scanner:
             return
         self._advance()
         if not badEscape:
-            self._add(TokenType.STRING, "".join(chars))
+            self._add(TT.STRING, "".join(chars))
         # --- end AI code ---
     
     def _number(self):
@@ -225,7 +233,7 @@ class Scanner:
             self._error(self.line, f"Invalid number literal '{text}'.")
             return
         text = self.source[self.start:self.current]
-        self._add(TokenType.NUMBER, float(text) if isFloat else int(text))
+        self._add(TT.NUMBER, float(text) if isFloat else int(text))
         # --- end AI code ---
 
     # --- start AI code ---
@@ -233,8 +241,8 @@ class Scanner:
         while _is_alnum(self._peek()):
             self._advance()
         text = self.source[self.start:self.current]
-        ttype = KEYWORDS.get(text, TokenType.IDENTIFIER)
-        literal = {TokenType.TRUE: True, TokenType.FALSE: False}.get(ttype)
+        ttype = KEYWORDS.get(text, TT.IDENTIFIER)
+        literal = {TT.TRUE: True, TT.FALSE: False}.get(ttype)
         self._add(ttype, literal)
     # --- end AI code ---
 
@@ -256,7 +264,7 @@ class Scanner:
     def _add(self, type, literal=None):
         """Create a new token and add it to the list of tokens."""
         text = self.source[self.start:self.current]  
-        self.tokens.append(Token(type, text, literal, self.line))
+        self.tokens.append(Token(type, text, literal, self.line, self.start - self.line_start + 1))
         self.line_has_tokens = True
         
     def _error(self, line, message):
@@ -272,5 +280,5 @@ class Scanner:
         return True
     
     def _emit(self, type):
-        self.tokens.append(Token(type, "", None, self.line))
+        self.tokens.append(Token(type, "", None, self.line, self.current - self.line_start + 1))
     # --- end AI code ---
