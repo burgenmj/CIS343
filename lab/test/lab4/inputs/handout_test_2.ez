@@ -1,0 +1,5 @@
+4 + 2
+out "one"
+out true
+out 1 + 2
+out null

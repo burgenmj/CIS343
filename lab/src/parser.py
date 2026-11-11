@@ -3,6 +3,8 @@ import sys
 from tokens import TokenType as TT
 from expr import (Literal, Variable, Grouping, Unary, Binary, Logical, Postfix, Call, Read, List_literal, Index)
 
+from stmt import Expression, Print
+
 LAYOUT = (TT.NEWLINE, TT.INDENT, TT.DEDENT)
 
 BINARY_OPS = (TT.AND, TT.OR, TT.EQUAL_EQUAL, TT.BANG_EQUAL, TT.GREATER, TT.GREATER_EQUAL, TT.LESS, TT.LESS_EQUAL, TT.PLUS, TT.STAR, TT.SLASH, TT.PERCENT) 
@@ -79,6 +81,74 @@ class Parser:
             sys.setrecursionlimit(old_limit)
         # --- end AI code --- 
 
+    def parse_program(self):
+        # --- start AI code ---
+        old_limit = sys.getrecursionlimit()
+        sys.setrecursionlimit(max(old_limit, RECURSION_LIMIT))
+        # --- end AI code ---
+        
+        statements = []
+        
+        try: 
+            while True:
+                self._skip_layout()
+                
+                if self._check(TT.EOF):
+                    break
+                
+                statement = self._declaration() 
+                
+                if statement is not None: 
+                    statements.append(statement)
+        except RecursionError:
+            self.errors.append(ParseError(self._peek(), f"Expression is nested too deeply: recursion limit of {RECURSION_LIMIT} exceeded."))
+
+        finally:
+            sys.setrecursionlimit(old_limit)
+        
+        return statements 
+    
+    def _declaration(self):
+        try:
+            return self._statement()
+        except ParseError as e:
+            self.errors.append(e)
+            
+            self._synchronize()
+            
+            return None
+        
+    def _statement(self):
+        if self._match(TT.OUT): 
+            return self._print_statement()
+        
+        return self._expression_statement()
+    
+    def _print_statement(self):
+        value = self._expression()
+        self._end_statement("Expected end of line after value.") 
+
+        return Print(value)
+    
+    def _expression_statement(self):
+        expr = self._expression()
+        self._end_statement("Expected end of line after expression.")
+        
+        return Expression(expr) 
+    
+    def _end_statement(self, message):
+        if self._match(TT.NEWLINE) or self._check(TT.EOF):
+            return
+        
+        raise ParseError(self._peek(), message)
+    
+    def _synchronize(self):
+        while not self._check(TT.EOF): 
+            if self._match(TT.NEWLINE):
+                return
+
+            self.current += 1
+    
     # grammer rules
     def _left_assoc(self, operand, types, node=Binary): 
         expr = operand()

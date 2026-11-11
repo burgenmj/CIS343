@@ -29,7 +29,7 @@ IGNORED_PROMPT_LINES = ("--- Eezee", ":quit /", "-- Multi-line", "End with", "Ex
 
 
 def run_cli(args=(), stdin=""):
-    return subprocess.run([sys.executable, str(MAIN), *map(str, args)], input=stdin,
+    return subprocess.run([sys.executable, str(MAIN), "--ast", *map(str, args)], input=stdin,
                           capture_output=True, text=True, encoding="utf-8", env=ENV)
 
 

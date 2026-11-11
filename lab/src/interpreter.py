@@ -1,0 +1,232 @@
+import json
+
+from expr import ExprVisitor
+from stmt import StmtVisitor
+from tokens import TokenType as TT
+
+# --- start AI code ---
+from fractions import Fraction
+# --- end AI code ---
+
+class EezeeRuntimeError(Exception):
+    def __init__(self, token, message): 
+        # --- start AI code ---
+        super().__init__(message)
+        # --- end AI code ---
+        self.token = token
+        self.message = message
+        
+    def __str__(self):
+        t = self.token
+        # --- start AI code ---
+        loc = f"line {t.line}" if t.column is None else f"line {t.line}, col {t.column}"
+        # --- end AI code ---
+        
+        return f"[{loc}] Runtime error at '{t.lexeme}': {self.message}" 
+        
+def conv_string(value, quote=False):
+    match value:
+        case None:
+            return "null"
+        case True:
+            return "true" 
+        case False:
+            return "false"
+    
+    if isinstance(value, str):
+        # --- start AI code ---
+        return json.dumps(value) if quote else value
+        # --- end AI code ---
+    
+    if isinstance(value, list):
+        return "[" + ", ".join(conv_string(v, True) for v in value) + "]"
+    
+    return str(value)
+
+def operand_text(value):
+    # --- start AI code ---
+    if isinstance(value, Fraction) and value.denominator != 1: 
+    # --- end AI code ---
+        return f"({value})"
+    
+    return conv_string(value, True)
+
+
+class Interpreter(ExprVisitor, StmtVisitor): 
+    def __init__(self):
+        self.steps = []
+        self.results = {}
+        
+    def interpret(self, expr):
+        self.steps = []
+        self.results = {}
+        
+        return self.evaluate(expr) 
+    
+    def interpret_program(self, statements):
+        for statement in statements:
+            statement.accept(self)
+            
+    def evaluate(self, expr):
+        # --- start AI code ---
+        value = expr.accept(self)
+        self.results[id(expr)] = value
+        # --- end AI code ---
+        
+        return value
+    
+    # helpers
+    # --- start AI code ---
+    def _number(self, token, value):
+        if isinstance(value, bool):
+            return Fraction(int(value))
+        if isinstance(value, Fraction):
+            return value
+        raise EezeeRuntimeError(token, "Operands must be numbers (true and false count as 1 and 0).")
+    # --- end AI code ---
+    
+    def _truthy(self, value):
+        if value is None:
+            return False
+        
+        if isinstance(value, bool):
+            return value 
+        
+        if isinstance(value, Fraction):
+            return value != 0
+        
+        return len(value) > 0
+    
+    def _equal(self, a, b):
+        # --- start AI code ---
+        if isinstance(a, (bool, Fraction)) and isinstance(b, (bool, Fraction)):
+            return Fraction(a) == Fraction(b)
+        # --- end AI code ---
+        
+        return a == b
+    
+    def _step(self, text):
+        self.steps.append(text)
+        
+    def _unsupported(self, token, message):
+          raise EezeeRuntimeError(token, f"{message} not supported yet.") 
+    
+    # visitors
+    def visit_literal_expr(self, expr):
+        value = expr.value
+        
+        # --- start AI code ---
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return Fraction(str(value))
+        # --- end AI code ---
+        
+        return value
+    
+    def visit_grouping_expr(self, expr):
+        return self.evaluate(expr.expression) 
+    
+    def visit_unary_expr(self, expr):
+        right = self.evaluate(expr.right)
+        op = expr.operator
+        
+        if op.type == TT.MINUS: 
+            result = -self._number(op, right)
+        else:
+            result = not self._truthy(right)
+            
+        # --- start AI code ---
+        spacer = " " if op.lexeme.isalpha() else ""
+        self._step(f"{op.lexeme}{spacer}{operand_text(right)} = {conv_string(result, True)}")
+        # --- end AI code ---
+        
+        return result
+    
+    def visit_binary_expr(self, expr):
+        left = self.evaluate(expr.left) 
+        right = self.evaluate(expr.right)
+        op = expr.operator
+        kind = op.type
+        
+        if kind == TT.EQUAL_EQUAL:
+            result = self._equal(left, right) 
+        elif kind == TT.BANG_EQUAL:
+            result = not self._equal(left, right)
+        elif kind == TT.PLUS and isinstance(left, str) and isinstance(right, str): 
+            result = left + right
+        else:
+            a = self._number(op, left)
+            b = self._number(op, right)
+            
+            match kind:
+                case TT.PLUS:
+                    result = a + b
+                case TT.MINUS:
+                    result = a - b
+                case TT.STAR:
+                    result = a * b 
+                case TT.SLASH:
+                    if b == 0:
+                        raise EezeeRuntimeError(op, "Division by zero.") 
+                    
+                    result = a / b 
+                case TT.PERCENT:
+                    if b == 0:
+                        raise EezeeRuntimeError(op, "Modulo by zero.")
+                    
+                    result = a % b
+                case TT.GREATER:
+                    result = a > b
+                case TT.GREATER_EQUAL: 
+                    result = a >= b
+                case TT.LESS:
+                    result = a < b
+                case TT.LESS_EQUAL:
+                    result = a <= b
+                case _:
+                    raise EezeeRuntimeError(op, f"Unsupported binary operator '{op.lexeme}'.")
+            
+        # --- start AI code ---        
+        self._step(f"{operand_text(left)} {op.lexeme} {operand_text(right)} = {conv_string(result, True)}")
+        # --- end AI code ---
+        
+        return result 
+    
+    def visit_logical_expr(self, expr):
+        left = self.evaluate(expr.left)
+        op = expr.operator
+        
+        skip = self._truthy(left) if op.type == TT.OR else not self._truthy(left)
+        
+        if skip:
+            self._step(f"{operand_text(left)} {op.lexeme} (right side skipped) = {conv_string(left, True)}")
+            return left 
+        
+        right = self.evaluate(expr.right)
+        self._step(f"{operand_text(left)} {op.lexeme} {operand_text(right)} = {conv_string(right, True)}")
+        return right
+    
+    def visit_list_literal_expr(self, expr):
+        return [self.evaluate(element) for element in expr.elements]
+    
+    # --- start AI code ---
+    def visit_variable_expr(self, expr):
+        self._unsupported(expr.name, "Variables are")
+
+    def visit_postfix_expr(self, expr):
+        self._unsupported(expr.operator, "Postfix operators are")
+
+    def visit_call_expr(self, expr):
+        self._unsupported(expr.paren, "Calls are")
+
+    def visit_read_expr(self, expr):
+        self._unsupported(expr.keyword, "read is")
+
+    def visit_index_expr(self, expr):
+        self._unsupported(expr.bracket, "Indexing is")
+    # --- end AI code ---
+        
+    def visit_expression_stmt(self, stmt):
+        self.evaluate(stmt.expression)
+        
+    def visit_print_stmt(self, stmt):
+        print(conv_string(self.evaluate(stmt.expression)))
