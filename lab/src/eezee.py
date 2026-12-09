@@ -25,7 +25,7 @@ MODES = {"--ast": "ast", "--eval": "eval", "--explain": "explain", "--stmts": "s
 EXPRESSION_MODES = ("ast", "eval", "explain")
 # --- end AI code ---
 
-def run(source: str, show_tokens=False, mode="run"):    
+def run(source: str, show_tokens=False, mode="run", interpreter=None):    
     scanner = Scanner(source)
     tokens = scanner.scan_tokens()
 
@@ -58,7 +58,7 @@ def run(source: str, show_tokens=False, mode="run"):
     if mode in EXPRESSION_MODES:
         return with_deep_recursion(lambda: present(result, tokens, mode), mode)
         
-    return with_deep_recursion(lambda: execute(result, mode), mode)
+    return with_deep_recursion(lambda: execute(result, mode, interpreter), mode)
     # --- end AI code ---
 
 def with_deep_recursion(func, mode):
@@ -83,7 +83,7 @@ def with_deep_recursion(func, mode):
         sys.setrecursionlimit(old_limit)
     # --- end AI code ---
 
-def execute(stmts, mode):
+def execute(stmts, mode, interpreter=None):
     if mode == "stmts":
         printer = StmtPrinter() 
         
@@ -93,7 +93,9 @@ def execute(stmts, mode):
         return True
     
     try:
-        Interpreter().interpret_program(stmts)
+        # --- start AI code ---
+        (interpreter or Interpreter()).interpret_program(stmts)
+        # --- end AI code ---
     except EezeeRuntimeError as e:
         print(e, file=sys.stderr) 
         
@@ -166,6 +168,8 @@ def run_prompt(show_tokens=False, mode="run"):
     print("--- Eezee scanner ---" if show_tokens else f"--- Eezee {banners[mode]} ---")
     # --- end AI code ---
     print(":quit / Ctrl-D / Ctrl-C to exit, :paste for multi-line input.")
+    
+    interpreter = Interpreter()
 
     while True:
         try:
@@ -185,14 +189,14 @@ def run_prompt(show_tokens=False, mode="run"):
             # --- start AI code ---
             lines = read_block()
             if lines:
-                run("\n".join(lines) + "\n", show_tokens, mode)
+                run("\n".join(lines) + "\n", show_tokens, mode, interpreter)
             # --- end AI code ---
             continue
         
         if not command:
             continue
         
-        run(source, show_tokens, mode)
+        run(source, show_tokens, mode, interpreter)
 
 # --- start AI code ---     
 def read_block():

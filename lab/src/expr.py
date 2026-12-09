@@ -40,6 +40,9 @@ class ExprVisitor(ABC):
    @abstractmethod
    def visit_index_expr(self, expr): pass
 
+   @abstractmethod
+   def visit_assign_expr(self, expr): pass
+
 class Literal(Expr):
    # grammar: NUMBER | STRING | "true" | "false" | "null"
    def __init__(self, value):
@@ -137,3 +140,12 @@ class Index(Expr):
 
    def accept(self, visitor):
        return visitor.visit_index_expr(self)
+
+class Assign(Expr):
+   # grammar: IDENTIFIER "=" assignment
+   def __init__(self, name, value):
+       self.name = name
+       self.value = value
+
+   def accept(self, visitor):
+       return visitor.visit_assign_expr(self)

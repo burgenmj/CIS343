@@ -1,0 +1,7 @@
+let a = 1
+let b = a + 2
+out b
+b = b * 2
+out b
+let c
+out c

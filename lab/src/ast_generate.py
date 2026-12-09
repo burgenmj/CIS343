@@ -18,6 +18,7 @@ EXPRESSIONS = {
     "list_literal": (["elements"],                      '"[" arguments? "]"'),
     "index":       (["collection", "bracket", "index"], 'call "[" expression "]"'),
     # --- end AI code ---
+    "assign":       (["name", "value"], 'IDENTIFIER "=" assignment'),
 }
 
 def generate():

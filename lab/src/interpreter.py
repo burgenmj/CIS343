@@ -8,21 +8,8 @@ from tokens import TokenType as TT
 from fractions import Fraction
 # --- end AI code ---
 
-class EezeeRuntimeError(Exception):
-    def __init__(self, token, message): 
-        # --- start AI code ---
-        super().__init__(message)
-        # --- end AI code ---
-        self.token = token
-        self.message = message
-        
-    def __str__(self):
-        t = self.token
-        # --- start AI code ---
-        loc = f"line {t.line}" if t.column is None else f"line {t.line}, col {t.column}"
-        # --- end AI code ---
-        
-        return f"[{loc}] Runtime error at '{t.lexeme}': {self.message}" 
+from errors import EezeeRuntimeError
+from enviroment import Enviroment
         
 def conv_string(value, quote=False):
     match value:
@@ -56,6 +43,8 @@ class Interpreter(ExprVisitor, StmtVisitor):
     def __init__(self):
         self.steps = []
         self.results = {}
+        
+        self.enviroment = Enviroment()
         
     def interpret(self, expr):
         self.steps = []
@@ -208,10 +197,20 @@ class Interpreter(ExprVisitor, StmtVisitor):
     def visit_list_literal_expr(self, expr):
         return [self.evaluate(element) for element in expr.elements]
     
-    # --- start AI code ---
     def visit_variable_expr(self, expr):
-        self._unsupported(expr.name, "Variables are")
+        return self.enviroment.get(expr.name)
 
+    def visit_assign_expr(self, expr):
+        value = self.evaluate(expr.value)
+        self.enviroment.assign(expr.name, value)
+        
+        # --- start AI code ---
+        self._step(f"{expr.name.lexeme} = {conv_string(value, True)}")
+        # --- end AI code ---
+        
+        return value
+
+    # --- start AI code ---
     def visit_postfix_expr(self, expr):
         self._unsupported(expr.operator, "Postfix operators are")
 
@@ -230,3 +229,24 @@ class Interpreter(ExprVisitor, StmtVisitor):
         
     def visit_print_stmt(self, stmt):
         print(conv_string(self.evaluate(stmt.expression)))
+        
+    def visit_var_stmt(self, stmt):
+        # --- start AI code ---
+        value = None if stmt.initializer is None else self.evaluate(stmt.initializer)
+        self.enviroment.define(stmt.name, value)
+        # --- end AI code ---
+        
+    def visit_block_stmt(self, stmt):
+        self.execute_block(stmt.statements, Enviroment(self.enviroment))
+        
+    def execute_block(self, statements, enviroment):
+        prev = self.enviroment
+        
+        try:
+            self.enviroment = enviroment
+            
+            for statement in statements: 
+                statement.accept(self)
+                
+        finally:
+            self.enviroment = prev

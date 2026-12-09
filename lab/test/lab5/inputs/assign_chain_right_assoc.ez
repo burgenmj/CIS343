@@ -1,0 +1,5 @@
+let a
+let b
+a = b = 3
+out a
+out b

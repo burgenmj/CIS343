@@ -58,6 +58,9 @@ class AstPrinter(ExprVisitor):
     def visit_index_expr(self, expr):
         return self.par("index", expr.collection, expr.index)
     
+    def visit_assign_expr(self, expr):
+        return self.par("assign", expr.name.lexeme, expr.value)
+    
     def par(self, name, *parts):
         out = "(" + name
         

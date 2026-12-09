@@ -1,15 +1,15 @@
 import sys
 
 from tokens import TokenType as TT
-from expr import (Literal, Variable, Grouping, Unary, Binary, Logical, Postfix, Call, Read, List_literal, Index)
+from expr import Literal, Variable, Grouping, Unary, Binary, Logical, Postfix, Call, Read, List_literal, Index, Assign
 
-from stmt import Expression, Print
+from stmt import Expression, Print, Var, Block
 
 LAYOUT = (TT.NEWLINE, TT.INDENT, TT.DEDENT)
 
 BINARY_OPS = (TT.AND, TT.OR, TT.EQUAL_EQUAL, TT.BANG_EQUAL, TT.GREATER, TT.GREATER_EQUAL, TT.LESS, TT.LESS_EQUAL, TT.PLUS, TT.STAR, TT.SLASH, TT.PERCENT) 
 
-WANTS_OPERAND = BINARY_OPS + (TT.MINUS, TT.BANG, TT.NOT)
+WANTS_OPERAND = BINARY_OPS + (TT.MINUS, TT.BANG, TT.NOT, TT.EQUAL)
 
 NO_LEFT_OPERAND_AFTER = (TT.LEFT_PAREN, TT.LEFT_BRACKET, TT.COMMA)
 
@@ -52,6 +52,7 @@ class Parser:
         self.tokens = tokens
         self.current = 0
         self.errors = []
+        self.statement_mode = False
 
     def parse(self):
         # --- start AI code ---
@@ -87,11 +88,13 @@ class Parser:
         sys.setrecursionlimit(max(old_limit, RECURSION_LIMIT))
         # --- end AI code ---
         
+        self.statement_mode = True
+        
         statements = []
         
         try: 
             while True:
-                self._skip_layout()
+                self._skip_new_lines()
                 
                 if self._check(TT.EOF):
                     break
@@ -119,10 +122,48 @@ class Parser:
             return None
         
     def _statement(self):
+        if self._match(TT.LET):
+            return self._var_declaration() 
+        
+        if self._match(TT.INDENT):
+            # --- start AI code ---
+            return Block(self._block())
+            # --- end AI code ---
+        
+        if self._match(TT.DEDENT):
+            raise ParseError(self._peek(), "Unexpected end of block: no open block to close.")
+        
         if self._match(TT.OUT): 
             return self._print_statement()
         
         return self._expression_statement()
+    
+    def _var_declaration(self):
+        name = self._consume(TT.IDENTIFIER, "Expect variable name after 'let'.")
+        
+        initializer = None 
+        
+        if self._match(TT.EQUAL): 
+            initializer = self._expression()
+            
+        self._end_statement("Expected end of line after variable declaration.")
+        
+        # --- start AI code ---
+        return Var(name, initializer)
+        # --- end AI code ---
+        
+    def _block(self):
+        statements = []
+        
+        while not self._check(TT.DEDENT) and not self._check(TT.EOF):
+            statement = self._declaration()
+            
+            if statement is not None:
+                statements.append(statement) 
+                
+        self._consume(TT.DEDENT, "Expected end of block: indented block never closed.")
+        
+        return statements
     
     def _print_statement(self):
         value = self._expression()
@@ -161,7 +202,23 @@ class Parser:
         return expr
 
     def _expression(self):
+        if self.statement_mode:
+            return self._assignment()
+        
         return self._logic_or()
+    
+    def _assignment(self): 
+        expr = self._logic_or()
+        
+        if self._match(TT.EQUAL):
+            equals = self._previous() 
+
+            if not isinstance(expr, Variable):
+                raise ParseError(equals, "Invalid assignment target: only a variable can be assigned to.")
+            
+            return Assign(expr.name, self._assignment())
+        
+        return expr
 
     def _logic_or(self):
         return self._left_assoc(self._logic_and, (TT.OR,), Logical)
@@ -257,6 +314,10 @@ class Parser:
     # helpers
     def _skip_layout(self):
         while self._peek().type in LAYOUT: 
+            self.current += 1
+            
+    def _skip_new_lines(self):
+        while self._check(TT.NEWLINE):
             self.current += 1
 
     def _peek(self):

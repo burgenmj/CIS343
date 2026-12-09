@@ -1,0 +1,3 @@
+let a = "outer"
+    let a = a
+    out a

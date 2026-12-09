@@ -76,3 +76,8 @@ class TreePrinter(ExprVisitor):
     
     def visit_index_expr(self, expr):
         return "Index", [expr.collection, expr.index]
+    
+    # --- start AI code ---
+    def visit_assign_expr(self, expr):
+        return f"Assign ({expr.name.lexeme})", [expr.value]
+    # --- end AI code ---
