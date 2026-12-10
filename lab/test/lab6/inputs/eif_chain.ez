@@ -1,0 +1,9 @@
+let g = 75
+if g >= 90
+    out "A"
+eif g >= 80
+    out "B"
+eif g >= 70
+    out "C"
+else
+    out "F"

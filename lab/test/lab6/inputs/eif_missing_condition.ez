@@ -1,0 +1,4 @@
+if true
+    out 1
+eif
+    out 2

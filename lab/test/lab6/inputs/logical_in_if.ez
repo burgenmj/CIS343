@@ -1,0 +1,7 @@
+let a = 5
+if a > 1 and a < 10
+    out "in range"
+if a < 0 or a > 100
+    out "out of range"
+else
+    out "not extreme"

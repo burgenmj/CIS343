@@ -1,0 +1,8 @@
+let a = false
+let b = false
+if a
+    if b
+        out "a and b"
+    else
+        out "a but not b"
+out "end"

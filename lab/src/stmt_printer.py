@@ -21,3 +21,17 @@ class StmtPrinter(StmtVisitor):
     def visit_block_stmt(self, stmt):
         return "(block " + " ".join(self.print(s) for s in stmt.statements) + ")"
     # --- end AI code ---
+    
+    def visit_if_stmt(self, stmt):
+        out = f"(if {AstPrinter().print(stmt.condition)} {self.print(stmt.then_branch)}"
+        
+        if stmt.else_branch is not None:
+            out += f" {self.print(stmt.else_branch)}" 
+            
+        return out + ")"
+    
+    def visit_while_stmt(self, stmt):
+        return f"(while {AstPrinter().print(stmt.condition)} {self.print(stmt.body)})"
+    
+    def visit_break_stmt(self, stmt): 
+        return "(break)"

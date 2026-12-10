@@ -1,6 +1,6 @@
 import json
 
-from expr import ExprVisitor
+from expr import ExprVisitor, Variable
 from stmt import StmtVisitor
 from tokens import TokenType as TT
 
@@ -8,7 +8,7 @@ from tokens import TokenType as TT
 from fractions import Fraction
 # --- end AI code ---
 
-from errors import EezeeRuntimeError
+from errors import EezeeRuntimeError, BreakSignal
 from enviroment import Enviroment
         
 def conv_string(value, quote=False):
@@ -43,16 +43,20 @@ class Interpreter(ExprVisitor, StmtVisitor):
     def __init__(self):
         self.steps = []
         self.results = {}
+        self.tracing = False
         
         self.enviroment = Enviroment()
         
     def interpret(self, expr):
         self.steps = []
         self.results = {}
+        self.tracing = True
         
         return self.evaluate(expr) 
     
     def interpret_program(self, statements):
+        self.tracing = False
+        
         for statement in statements:
             statement.accept(self)
             
@@ -95,7 +99,8 @@ class Interpreter(ExprVisitor, StmtVisitor):
         return a == b
     
     def _step(self, text):
-        self.steps.append(text)
+        if self.tracing:
+            self.steps.append(text)
         
     def _unsupported(self, token, message):
           raise EezeeRuntimeError(token, f"{message} not supported yet.") 
@@ -210,10 +215,21 @@ class Interpreter(ExprVisitor, StmtVisitor):
         
         return value
 
-    # --- start AI code ---
+    
     def visit_postfix_expr(self, expr):
-        self._unsupported(expr.operator, "Postfix operators are")
+        if not isinstance(expr.target, Variable):
+            self._unsupported(expr.operator, "Postfix operators on list elements are")
 
+        old = self.evaluate(expr.target)
+        number = self._number(expr.operator, old)
+        # --- start AI code ---
+        new = number + 1 if expr.operator.type == TT.PLUS_PLUS else number - 1
+        self.enviroment.assign(expr.target.name, new)
+        # --- end AI code ---
+        
+        return old
+
+    # --- start AI code ---
     def visit_call_expr(self, expr):
         self._unsupported(expr.paren, "Calls are")
 
@@ -250,3 +266,19 @@ class Interpreter(ExprVisitor, StmtVisitor):
                 
         finally:
             self.enviroment = prev
+            
+    def visit_if_stmt(self, stmt):
+        if self._truthy(self.evaluate(stmt.condition)):
+            stmt.then_branch.accept(self)
+        elif stmt.else_branch is not None: 
+            stmt.else_branch.accept(self)
+            
+    def visit_while_stmt(self, stmt):
+        try:
+            while self._truthy(self.evaluate(stmt.condition)):
+                stmt.body.accept(self)
+        except BreakSignal:
+            pass
+        
+    def visit_break_stmt(self, stmt):
+        raise BreakSignal()

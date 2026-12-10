@@ -1,0 +1,7 @@
+let i = 1
+while i <= 2
+    let j = 1
+    while j <= 3
+        out i * j
+        j++
+    i++

@@ -1,0 +1,4 @@
+out 1 and 2
+out 0 or 3
+out null or "x"
+out false and 1

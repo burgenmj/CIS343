@@ -1,0 +1,3 @@
+let a = 5
+let b = 0
+out a > 3 and b == 0 or a < 0

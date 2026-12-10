@@ -1,0 +1,9 @@
+let a = true
+let b = false
+if a
+    if b
+        out 1
+    else
+        out 2
+else
+    out 3

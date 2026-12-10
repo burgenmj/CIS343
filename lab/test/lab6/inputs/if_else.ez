@@ -1,0 +1,5 @@
+let x = 5
+if x > 10
+    out "big"
+else
+    out "small"

@@ -1,0 +1,5 @@
+let a = "outer"
+if true
+    let a = "inner"
+    out a
+out a

@@ -1,0 +1,5 @@
+let n = 0
+false and (n = 1)
+out n
+true and (n = 2)
+out n

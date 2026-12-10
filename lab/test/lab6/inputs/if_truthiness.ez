@@ -1,0 +1,14 @@
+if 0
+    out "zero true"
+else
+    out "zero false"
+if ""
+    out "empty true"
+else
+    out "empty false"
+if null
+    out "null true"
+else
+    out "null false"
+if "text"
+    out "text true"

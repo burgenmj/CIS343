@@ -1,0 +1,7 @@
+let i = 0
+let found = false
+while i < 10 and not found
+    i++
+    if i * i > 20
+        found = true
+out i

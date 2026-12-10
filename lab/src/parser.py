@@ -3,7 +3,7 @@ import sys
 from tokens import TokenType as TT
 from expr import Literal, Variable, Grouping, Unary, Binary, Logical, Postfix, Call, Read, List_literal, Index, Assign
 
-from stmt import Expression, Print, Var, Block
+from stmt import Expression, Print, Var, Block, If, While, Break
 
 LAYOUT = (TT.NEWLINE, TT.INDENT, TT.DEDENT)
 
@@ -53,6 +53,7 @@ class Parser:
         self.current = 0
         self.errors = []
         self.statement_mode = False
+        self.loop_depth = 0
 
     def parse(self):
         # --- start AI code ---
@@ -125,6 +126,26 @@ class Parser:
         if self._match(TT.LET):
             return self._var_declaration() 
         
+        if self._match(TT.IF):
+            return self._if_statement("if")
+        
+        if self._match(TT.WHILE):
+            return self._while_statement() 
+        
+        if self._match(TT.FOR):
+            return self._for_statement()
+        
+        if self._match(TT.BREAK):
+            return self._break_statement()
+        
+        if self._match(TT.CONTINUE):
+            raise ParseError(self._previous(), "'continue' is not supported yet.")
+        
+        if self._match(TT.ELIF, TT.ELSE):
+            keyword = self._previous()
+            
+            raise ParseError(keyword, f"'{keyword.lexeme}' without a matching 'if' at this indentation.")
+        
         if self._match(TT.INDENT):
             # --- start AI code ---
             return Block(self._block())
@@ -138,20 +159,142 @@ class Parser:
         
         return self._expression_statement()
     
-    def _var_declaration(self):
+    
+    def _var_clause(self):
         name = self._consume(TT.IDENTIFIER, "Expect variable name after 'let'.")
         
         initializer = None 
         
         if self._match(TT.EQUAL): 
             initializer = self._expression()
-            
-        self._end_statement("Expected end of line after variable declaration.")
-        
+                    
         # --- start AI code ---
         return Var(name, initializer)
         # --- end AI code ---
+    
+    def _var_declaration(self):
+        declaration = self._var_clause()
         
+        self._end_statement("Expected end of line after variable declaration.")
+        
+        return declaration 
+
+    def _condition(self, word):
+        if self._check(TT.NEWLINE) or self._check(TT.EOF):
+            raise ParseError(self._peek(), f"Missing condition after '{word}'.")
+        
+        return self._expression()
+    
+    def _indented_block(self, word, where):
+        token = self._peek()
+        
+        if not self._match(TT.NEWLINE): 
+            if token.type == TT.RIGHT_PAREN:
+                raise ParseError(token, f"Unexpected ')' after {where}: no matching '('.")
+            
+            if token.type == TT.LET:
+                raise ParseError(token, f"A variable declaration cannot be the body of '{word}' on the same line; put it on its own indented line.")
+
+            raise ParseError(token, f"Expected end of line after {where}: the body must be an indented block on the next line.") 
+        
+        if not self._match(TT.INDENT):
+            raise ParseError(self._peek(), f"Expected an indented block after {where}.") 
+        
+        return Block(self._block())
+    
+    def _loop_body(self, word, where):
+        self.loop_depth += 1 
+        
+        try: 
+            return self._indented_block(word, where)
+        finally:
+            self.loop_depth -= 1
+            
+    def _if_statement(self, word):
+        condition = self._condition(word)
+        then_branch = self._indented_block(word, f"the '{word}' condition")
+        else_branch = None
+        
+        if self._match(TT.ELIF): 
+            else_branch = self._if_statement("eif")
+        elif self._match(TT.ELSE):
+            else_branch = self._indented_block("else", "'else'")
+            
+        return If(condition, then_branch, else_branch)
+    
+    def _while_statement(self):
+        condition = self._condition("while")
+        body = self._loop_body("while", "the 'while' condition")
+        
+        return While(condition, body)
+    
+    def _for_separator(self, part):
+        if self._match(TT.COMMA):
+            return
+        
+        token = self._peek()
+        
+        if token.type == TT.RIGHT_PAREN:
+            raise ParseError(token, f"Unexpected ')' after the for-loop {part}: no matching '('.")
+            
+        raise ParseError(token, f"Expected ',' after the for-loop {part}.")
+    
+    def _for_statement(self):
+        # --- start AI code ---
+        if self._check(TT.NEWLINE) or self._check(TT.EOF):
+            raise ParseError(self._peek(), "Missing for-loop header: expected 'for initializer, condition, increment'.")
+        
+        if self._check(TT.IDENTIFIER) and self.tokens[self.current + 1].type == TT.IN:
+            raise ParseError(self._peek(), "'for ... in' loops are not supported yet; use 'for initializer, condition, increment'.")
+        # --- end AI code ---
+        
+        initializer = None
+        
+        if not self._check(TT.COMMA):
+            if self._match(TT.LET):
+                initializer = self._var_clause()
+            else:
+                initializer = Expression(self._expression())
+                
+        self._for_separator("initializer") 
+        
+        condition = None
+        
+        if not self._check(TT.COMMA):
+            condition = self._expression()
+            
+        self._for_separator("condition")
+        
+        increment = None
+        
+        if not self._check(TT.NEWLINE) and not self._check(TT.EOF):
+            increment = self._expression()
+            
+        body = self._loop_body("for", "the 'for' header") 
+        
+        if increment is not None:
+            body = Block([body, Expression(increment)])
+            
+        if condition is None: 
+            condition = Literal(True)
+            
+        body = While(condition, body)
+            
+        if initializer is not None:
+            body = Block([initializer, body])
+            
+        return body
+
+    def _break_statement(self):
+        keyword = self._previous()
+        
+        if self.loop_depth == 0:
+            raise ParseError(keyword, "'break' outside of a loop.")
+        
+        self._end_statement("Expected end of line after 'break'.") 
+        
+        return Break(keyword)
+    
     def _block(self):
         statements = []
         

@@ -13,3 +13,6 @@ class EezeeRuntimeError(Exception):
         # --- end AI code ---
         
         return f"[{loc}] Runtime error at '{t.lexeme}': {self.message}" 
+    
+class BreakSignal(Exception):
+    pass

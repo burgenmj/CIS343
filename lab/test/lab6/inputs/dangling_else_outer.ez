@@ -1,0 +1,7 @@
+let a = false
+let b = true
+if a
+    if b
+        out "inner"
+else
+    out "outer else"

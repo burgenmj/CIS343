@@ -1,0 +1,6 @@
+let i = 0
+let s = 0
+while i < 20000
+    s = s + i
+    i++
+out s

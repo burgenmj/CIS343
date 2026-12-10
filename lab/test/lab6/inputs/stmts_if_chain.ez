@@ -1,0 +1,6 @@
+if a
+    out 1
+eif b
+    out 2
+else
+    out 3

@@ -19,6 +19,15 @@ class StmtVisitor(ABC):
     @abstractmethod
     def visit_block_stmt(self, stmt): pass
     
+    @abstractmethod
+    def visit_if_stmt(self, stmt): pass
+    
+    @abstractmethod
+    def visit_while_stmt(self, stmt): pass
+    
+    @abstractmethod
+    def visit_break_stmt(self, stmt): pass
+    
 class Expression(Stmt):
     def __init__(self, expression):
         self.expression = expression
@@ -47,3 +56,27 @@ class Block(Stmt):
         
     def accept(self, visitor):
         return visitor.visit_block_stmt(self) 
+    
+class If(Stmt):
+    def __init__(self, condition, then_branch, else_branch):
+        self.condition = condition 
+        self.then_branch = then_branch
+        self.else_branch = else_branch
+    
+    def accept(self, visitor):
+        return visitor.visit_if_stmt(self)
+    
+class While(Stmt):
+    def __init__(self, condition, body):
+        self.condition = condition
+        self.body = body
+        
+    def accept(self, visitor):
+        return visitor.visit_while_stmt(self)
+    
+class Break(Stmt):
+    def __init__(self, keyword):
+        self.keyword = keyword
+        
+    def accept(self, visitor):
+        return visitor.visit_break_stmt(self) 

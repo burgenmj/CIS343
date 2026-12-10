@@ -1,0 +1,5 @@
+let x = "outer"
+while true
+    let x = "inner"
+    break
+out x

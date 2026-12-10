@@ -55,6 +55,8 @@ run_test "Lab04 - Handout Test 2" 0 \
 
 run_test "Lab05" 0 python lab5/run_tests.py
 
+run_test "Lab06" 0 python lab6/run_tests.py
+
 # ----------------------------------------
 # Final summary
 # ----------------------------------------

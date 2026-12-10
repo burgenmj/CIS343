@@ -1,0 +1,5 @@
+let n = 0
+true or (n = 1)
+out n
+false or (n = 2)
+out n
