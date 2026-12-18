@@ -1,0 +1,7 @@
+let a = false
+let b = true
+if a
+    if b
+        out "a and b"
+else
+    out "not a"

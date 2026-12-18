@@ -16,3 +16,8 @@ class EezeeRuntimeError(Exception):
     
 class BreakSignal(Exception):
     pass
+
+class GiveSignal(Exception):
+    def __init__(self, value):
+        super().__init__()
+        self.value = value 

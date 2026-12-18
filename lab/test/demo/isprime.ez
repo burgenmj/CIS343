@@ -1,0 +1,31 @@
+// py src/eezee.py test/demo/isprime.ez
+// py src/eezee.py test/demo/isprime.ez < test/demo/isprime_inputs.txt
+
+fn is_prime(n)
+    if n < 2
+        give false
+    let i = 2
+    while i * i <= n
+        if n % i == 0
+            give false
+        i++
+    give true
+
+fn check(n)
+    if typeof(n) != "number"
+        out "error: input must be a number"
+    eif not is_int(n)
+        out "error: input must be a whole number"
+    eif n < 1
+        out "error: input must be positive"
+    eif is_prime(n)
+        out "prime"
+    else
+        out "not prime"
+
+out "Enter a number (or quit):"
+while true
+    let input = read
+    if input == "quit" or input == null
+        break
+    check(input)

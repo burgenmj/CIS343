@@ -10,7 +10,13 @@ from fractions import Fraction
 
 from errors import EezeeRuntimeError, BreakSignal
 from enviroment import Enviroment
-        
+
+from errors import GiveSignal
+# --- start AI code ---
+import re
+from functions import EezeeFunction, NativeFunction, native_functions
+# --- end AI code ---
+
 def conv_string(value, quote=False):
     match value:
         case None:
@@ -46,6 +52,9 @@ class Interpreter(ExprVisitor, StmtVisitor):
         self.tracing = False
         
         self.enviroment = Enviroment()
+        
+        for native in native_functions():
+            self.enviroment.values[native.name] = native
         
     def interpret(self, expr):
         self.steps = []
@@ -87,6 +96,9 @@ class Interpreter(ExprVisitor, StmtVisitor):
         
         if isinstance(value, Fraction):
             return value != 0
+        
+        if isinstance(value, (EezeeFunction, NativeFunction)):
+            return True 
         
         return len(value) > 0
     
@@ -231,10 +243,28 @@ class Interpreter(ExprVisitor, StmtVisitor):
 
     # --- start AI code ---
     def visit_call_expr(self, expr):
-        self._unsupported(expr.paren, "Calls are")
+        callee = self.evaluate(expr.callee)
+        arguments = [self.evaluate(argument) for argument in expr.arguments]
+
+        if not isinstance(callee, (EezeeFunction, NativeFunction)):
+            raise EezeeRuntimeError(expr.paren, "Can only call functions.")
+
+        if len(arguments) != callee.arity():
+            raise EezeeRuntimeError(expr.paren, f"Expected {callee.arity()} arguments but got {len(arguments)}.")
+
+        return callee.call(self, arguments)
 
     def visit_read_expr(self, expr):
-        self._unsupported(expr.keyword, "read is")
+        try:
+            line = input().strip()
+        except EOFError:
+            return None
+
+        if re.fullmatch(r"[+-]?\d+(\.\d+)?([eE][+-]?\d+)?", line):
+            return Fraction(line)
+        if len(line) >= 2 and line[0] == '"' and line[-1] == '"':
+            return line[1:-1]
+        return {"true": True, "false": False, "null": None}.get(line, line)
 
     def visit_index_expr(self, expr):
         self._unsupported(expr.bracket, "Indexing is")
@@ -282,3 +312,12 @@ class Interpreter(ExprVisitor, StmtVisitor):
         
     def visit_break_stmt(self, stmt):
         raise BreakSignal()
+    
+    # --- start AI code ---
+    def visit_function_stmt(self, stmt):
+        self.enviroment.define(stmt.name, EezeeFunction(stmt, self.enviroment))
+
+    def visit_give_stmt(self, stmt):
+        value = None if stmt.value is None else self.evaluate(stmt.value)
+        raise GiveSignal(value)
+    # --- end AI code ---

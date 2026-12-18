@@ -35,3 +35,14 @@ class StmtPrinter(StmtVisitor):
     
     def visit_break_stmt(self, stmt): 
         return "(break)"
+    
+    # --- start AI code ---
+    def visit_function_stmt(self, stmt):
+        params = " ".join(p.lexeme for p in stmt.params)
+        return f"(fn {stmt.name.lexeme} ({params}) {self.print(stmt.body)})"
+
+    def visit_give_stmt(self, stmt):
+        if stmt.value is None:
+            return "(give)"
+        return f"(give {AstPrinter().print(stmt.value)})"
+    # --- end AI code ---

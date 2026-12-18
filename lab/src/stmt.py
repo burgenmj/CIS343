@@ -27,7 +27,13 @@ class StmtVisitor(ABC):
     
     @abstractmethod
     def visit_break_stmt(self, stmt): pass
-    
+
+    @abstractmethod
+    def visit_function_stmt(self, stmt): pass
+
+    @abstractmethod
+    def visit_give_stmt(self, stmt): pass
+
 class Expression(Stmt):
     def __init__(self, expression):
         self.expression = expression
@@ -80,3 +86,20 @@ class Break(Stmt):
         
     def accept(self, visitor):
         return visitor.visit_break_stmt(self) 
+    
+class Function(Stmt):
+    def __init__(self, name, params, body):
+        self.name = name
+        self.params = params
+        self.body = body
+        
+    def accept(self, visitor):
+        return visitor.visit_function_stmt(self)
+    
+class Give(Stmt):
+    def __init__(self, keyword, value):
+        self.keyword = keyword
+        self.value = value
+        
+    def accept(self, visitor):
+        return visitor.visit_give_stmt(self)

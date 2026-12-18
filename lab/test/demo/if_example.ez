@@ -1,0 +1,7 @@
+let score = 85
+if score >= 90
+    out "A"
+eif score >= 80
+    out "B"
+else
+    out "C"

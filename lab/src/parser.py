@@ -3,7 +3,7 @@ import sys
 from tokens import TokenType as TT
 from expr import Literal, Variable, Grouping, Unary, Binary, Logical, Postfix, Call, Read, List_literal, Index, Assign
 
-from stmt import Expression, Print, Var, Block, If, While, Break
+from stmt import Expression, Print, Var, Block, If, While, Break, Function, Give
 
 LAYOUT = (TT.NEWLINE, TT.INDENT, TT.DEDENT)
 
@@ -54,6 +54,7 @@ class Parser:
         self.errors = []
         self.statement_mode = False
         self.loop_depth = 0
+        self.function_depth = 0
 
     def parse(self):
         # --- start AI code ---
@@ -125,6 +126,12 @@ class Parser:
     def _statement(self):
         if self._match(TT.LET):
             return self._var_declaration() 
+        
+        if self._match(TT.FN):
+            return self._function_declaration()
+        
+        if self._match(TT.GIVE):
+            return self._give_statement()
         
         if self._match(TT.IF):
             return self._if_statement("if")
@@ -284,6 +291,50 @@ class Parser:
             body = Block([initializer, body])
             
         return body
+    
+    # --- start AI code ---
+    def _function_declaration(self):
+        name = self._consume(TT.IDENTIFIER, "Expect function name after 'fn'.")
+        self._consume(TT.LEFT_PAREN, "Expect '(' after function name.")
+        
+        params = []
+        
+        if not self._check(TT.RIGHT_PAREN):
+            params.append(self._consume(TT.IDENTIFIER, "Expect parameter name."))
+            
+            while self._match(TT.COMMA):
+                params.append(self._consume(TT.IDENTIFIER, "Expect parameter name."))
+                
+        self._consume(TT.RIGHT_PAREN, "Expect ')' after parameters.")
+        
+        # a 'break' inside a function must not reach a loop outside it
+        outer_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        self.function_depth += 1
+        
+        try:
+            body = self._indented_block("fn", "the function header")
+        finally:
+            self.function_depth -= 1
+            self.loop_depth = outer_loop_depth
+            
+        return Function(name, params, body)
+    
+    def _give_statement(self):
+        keyword = self._previous()
+        
+        if self.function_depth == 0:
+            raise ParseError(keyword, "'give' outside of a function.")
+        
+        value = None
+        
+        if not self._check(TT.NEWLINE) and not self._check(TT.EOF):
+            value = self._expression()
+            
+        self._end_statement("Expected end of line after 'give'.")
+        
+        return Give(keyword, value)
+    # --- end AI code ---
 
     def _break_statement(self):
         keyword = self._previous()
